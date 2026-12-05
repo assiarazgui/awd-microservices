@@ -1,0 +1,77 @@
+### Scénarios de l'atelier (IntelliJ HTTP Client ou extension REST Client de VS Code)
+### Prérequis : discovery (8761), candidat (8081), job (8082), canditature (8085) démarrés,
+### un candidat d'id 1 et un job d'id 1 créés (Swagger de candidat/job).
+
+### 0. Démonstration : appels OpenFeign directs
+GET http://localhost:8085/mic3/candidature/candidat/1
+
+###
+GET http://localhost:8085/mic3/candidature/job/1
+
+### 1. Postuler (attendu : 201)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 1, "motivation": "Je souhaite rejoindre l'équipe" }
+
+### 2. Même candidature une 2e fois (attendu : 409, règle 4)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 1, "motivation": "Je souhaite rejoindre l'équipe" }
+
+### 3a. Fermer le job (service JOB)
+PATCH http://localhost:8082/mic2/jobs/1/availability?available=false
+
+### 3b. Postuler à un job fermé (attendu : 409, règle 3)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 1, "motivation": "Test job fermé" }
+
+### 3c. Rouvrir le job
+PATCH http://localhost:8082/mic2/jobs/1/availability?available=true
+
+### 4. Candidat inexistant (attendu : 404, règle 1)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 999, "jobId": 1, "motivation": "Test candidat inconnu" }
+
+### 4b. Job inexistant (attendu : 404, règle 2)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 999, "motivation": "Test job inconnu" }
+
+### 5. Date dans le futur (attendu : 400, règle 5)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 1, "motivation": "Test date", "applicationDate": "2030-01-01" }
+
+### 6. Motivation manquante (attendu : 400, validation)
+POST http://localhost:8085/mic3/candidature/applications
+Content-Type: application/json
+
+{ "candidateId": 1, "jobId": 1 }
+
+### 7. Service arrêté (attendu : 503) : arrêter candidat, attendre son retrait d'Eureka, puis rejouer le POST de l'étape 1
+
+### Lecture / liste / filtres
+GET http://localhost:8085/mic3/candidature/applications/1
+
+###
+GET http://localhost:8085/mic3/candidature/applications
+
+###
+GET http://localhost:8085/mic3/candidature/applications?candidateId=1&jobId=1
+
+### Modifier (motivation et/ou date)
+PUT http://localhost:8085/mic3/candidature/applications/1
+Content-Type: application/json
+
+{ "motivation": "Nouvelle motivation" }
+
+### Supprimer (attendu : 204, puis 404 si on rejoue)
+DELETE http://localhost:8085/mic3/candidature/applications/1
